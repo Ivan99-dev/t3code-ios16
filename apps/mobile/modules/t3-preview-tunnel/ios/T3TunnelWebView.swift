@@ -45,7 +45,8 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
     webView.scrollView.contentInsetAdjustmentBehavior = .never
     webView.isOpaque = false
     applyTopInset(to: webView)
-    webView.isInspectable = true
+    // iOS 16 适配：`isInspectable` 需要 iOS 16.4+。
+    if #available(iOS 16.4, *) { webView.isInspectable = true }
     addSubview(webView)
     self.webView = webView
     observations = [
@@ -272,13 +273,15 @@ private final class T3EnvironmentProxy {
   func store(proxyPort: UInt16) -> WKWebsiteDataStore {
     if let dataStore { return dataStore }
     let store = WKWebsiteDataStore.nonPersistent()
-    var proxy = ProxyConfiguration(
-      socksv5Proxy: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: proxyPort)!)
-    )
-    // Only the stand-in host belongs to the environment; everything else loads directly.
-    proxy.matchDomains = [T3Loopback.standInHost]
-    proxy.allowFailover = false
-    store.proxyConfigurations = [proxy]
+    // `proxyConfigurations` 是 iOS 17 才有的 API；iOS 16 上 WebKit 没有可用的按数据存储代理设置，
+    // 预览隧道不可用，保持无代理存储，让页面加载失败交给 onLoadError 处理。
+    if #available(iOS 17.0, *), let port = NWEndpoint.Port(rawValue: proxyPort) {
+      var proxy = ProxyConfiguration(socksv5Proxy: .hostPort(host: "127.0.0.1", port: port))
+      // Only the stand-in host belongs to the environment; everything else loads directly.
+      proxy.matchDomains = [T3Loopback.standInHost]
+      proxy.allowFailover = false
+      store.proxyConfigurations = [proxy]
+    }
     dataStore = store
     return store
   }

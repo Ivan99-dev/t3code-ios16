@@ -11,8 +11,11 @@ final class T3LayoutMetricsView: ExpoView {
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     isUserInteractionEnabled = false
-    registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (view: T3LayoutMetricsView, _: UITraitCollection) in
-      view.publishMetrics()
+    // iOS 16 适配：`registerForTraitChanges` 需要 iOS 17+，iOS 16 走 traitCollectionDidChange。
+    if #available(iOS 17.0, *) {
+      registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (view: T3LayoutMetricsView, _: UITraitCollection) in
+        view.publishMetrics()
+      }
     }
     // The hinge and vertical-bar APIs ship in the iOS 27.1 SDK, whose UIKit is 9127.0.85.
     // Xcode 27.0 has Swift 6.4 but the 27.0 SDK (UIKit 9127.0.84), so gate on the SDK.
@@ -39,6 +42,17 @@ final class T3LayoutMetricsView: ExpoView {
     lastMetrics = nil
     assumeNoHingeIfSilent()
     publishMetrics()
+  }
+
+  /// iOS 16 没有 `registerForTraitChanges`，用旧回调发布尺寸类别变化。
+  override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
+    if #unavailable(iOS 17.0),
+      previousTraitCollection?.horizontalSizeClass != traitCollection.horizontalSizeClass
+        || previousTraitCollection?.verticalSizeClass != traitCollection.verticalSizeClass
+    {
+      publishMetrics()
+    }
   }
 
   /// UIKit only sends hinge updates on devices that have a hinge. Without this,

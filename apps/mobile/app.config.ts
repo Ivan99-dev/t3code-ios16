@@ -260,6 +260,9 @@ const config: ExpoConfig = {
     supportsTablet: true,
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
+    // iOS 16 适配：让 @expo/config-plugins 写入主工程与 Podfile.properties.json 的部署目标为 16.2
+    // （expo-widgets 的 Live Activity 代码用到 iOS 16.1/16.2 的 ActivityKit API）。
+    deploymentTarget: "16.2",
     // Avoid Personal Team fallback: it cannot sign App Groups, Apple sign-in or push entitlements.
     appleTeamId: "ARK85ZXQ4Z",
     associatedDomains: [
@@ -332,6 +335,9 @@ const config: ExpoConfig = {
     favicon: variant.assets.appIcon,
   },
   plugins: [
+    // iOS 16 适配插件要最先注册：mod 逆序执行，这里最先列出的 mod 最后运行，
+    // 才能覆盖 expo-build-properties、widgets、sharing 与 Clerk 写入的部署目标。
+    "./plugins/withIos16Compat.cjs",
     "expo-asset",
     [
       "expo-font",
@@ -465,7 +471,9 @@ const config: ExpoConfig = {
           ].join("\n"),
         },
         ios: {
-          deploymentTarget: "18.0",
+          // iOS 16 适配：关闭按 16.4 构建的预编译 Expo 模块，改为从源码编译。
+          // 部署目标写在 ios.deploymentTarget（expo-build-properties 自身不接受低于 16.4 的值）。
+          usePrecompiledModules: false,
           // AppCheckCore 11.3+ includes Swift and needs module maps for these Objective-C dependencies.
           extraPods: [
             { name: "GoogleUtilities", modular_headers: true },
