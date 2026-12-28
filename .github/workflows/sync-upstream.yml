@@ -1,0 +1,41 @@
+name: Sync upstream main
+
+# 每 5 分钟（GitHub 支持的最短间隔，实际触发可能有延迟）把上游 main 增量合并进 ios16 分支；
+# 也可以在 Actions 页面手动触发。合并冲突时不改分支，开/评论 issue 提醒；
+# 合并成功或无新提交时自动关闭旧的冲突 issue。
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-upstream-main
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: pingdotgg/t3code
+  SYNC_BRANCH: ios16
+  UPSTREAM_BRANCH: main
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout sync script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Merge upstream main into ios16
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export ORIGIN_URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          export UPSTREAM_URL="https://github.com/${UPSTREAM_REPO}.git"
+          bash .github/scripts/sync-upstream.sh
